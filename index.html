@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Product Analyzer — LightOn Plus Lab</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c28;
+      --border: #2a2a3d;
+      --accent: #6c63ff;
+      --accent2: #a855f7;
+      --accent-glow: rgba(108,99,255,0.3);
+      --text: #e8e8f0;
+      --text-dim: #888;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+    .brand p { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
+    .api-section {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .api-section input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      width: 260px;
+    }
+    .api-section input::placeholder { color: var(--text-dim); }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(16,185,129,0.15);
+      color: var(--green);
+      border: 1px solid rgba(16,185,129,0.3);
+    }
+
+    /* Main layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 0;
+      max-height: calc(100vh - 69px);
+    }
+
+    /* Left panel */
+    .left-panel {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: var(--surface);
+    }
+
+    /* Drop zone */
+    .dropzone {
+      margin: 20px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+      background: var(--surface2);
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.05);
+    }
+    .dropzone img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      position: absolute; top:0; left:0;
+      border-radius: 10px;
+    }
+    .dropzone-label {
+      text-align: center;
+      pointer-events: none;
+    }
+    .dropzone-label .icon { font-size: 40px; margin-bottom: 10px; }
+    .dropzone-label p { color: var(--text-dim); font-size: 14px; }
+    .dropzone-label p span { color: var(--accent); }
+    .dropzone input[type=file] { display: none; }
+    .image-overlay {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(transparent, rgba(0,0,0,0.8));
+      padding: 20px 14px 10px;
+      display: flex; justify-content: flex-end; gap: 8px;
+      border-radius: 0 0 10px 10px;
+    }
+    .img-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .img-btn:hover { background: rgba(255,255,255,0.2); }
+
+    /* Camera preview */
+    .camera-section {
+      margin: 0 20px 16px;
+      display: none;
+    }
+    .camera-section.active { display: block; }
+    video {
+      width: 100%;
+      border-radius: var(--radius);
+      background: #000;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+    }
+    .camera-controls {
+      display: flex; gap: 8px; margin-top: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--accent-glow); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: var(--red);
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+    .btn-sm { padding: 7px 14px; font-size: 13px; }
+
+    /* Settings */
+    .settings-section {
+      padding: 0 20px 16px;
+    }
+    .settings-section h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .mode-card {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .mode-card:hover { border-color: var(--accent); }
+    .mode-card.selected {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.1);
+    }
+    .mode-card .mode-icon { font-size: 20px; margin-bottom: 4px; }
+    .mode-card .mode-name { font-size: 12px; font-weight: 600; }
+    .mode-card .mode-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+    .lang-row {
+      display: flex; gap: 8px; align-items: center; margin-top: 10px;
+    }
+    .lang-row label { font-size: 13px; color: var(--text-dim); }
+    .lang-row select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      flex: 1;
+    }
+
+    .analyze-section {
+      padding: 0 20px 20px;
+    }
+    .analyze-btn-wrap {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .analyze-btn {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+    }
+
+    /* Right panel */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 40px;
+    }
+    .empty-state .big-icon { font-size: 64px; margin-bottom: 16px; opacity: 0.4; }
+    .empty-state h2 { font-size: 20px; color: var(--text); margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; max-width: 320px; line-height: 1.6; }
+
+    /* Loading */
+    .loading-state {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+    .loading-state.active { display: flex; }
+    .spinner-ring {
+      width: 64px; height: 64px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-steps { display: flex; flex-direction: column; gap: 8px; }
+    .loading-step {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 14px; color: var(--text-dim);
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .loading-step.done { color: var(--green); }
+    .loading-step.active { color: var(--text); background: rgba(108,99,255,0.1); }
+    .step-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--border); flex-shrink: 0;
+    }
+    .loading-step.done .step-dot { background: var(--green); }
+    .loading-step.active .step-dot { background: var(--accent); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* Result panel */
+    .result-panel {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .result-panel.active { display: flex; }
+
+    .result-header {
+      padding: 20px 28px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg);
+    }
+    .result-header h2 { font-size: 16px; }
+    .result-header .result-meta { font-size: 12px; color: var(--text-dim); }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 2px;
+      padding: 16px 28px 0;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dim);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Tab content */
+    .tab-content { display: none; padding: 24px 28px; }
+    .tab-content.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h3 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card h3 .icon { font-size: 16px; }
+
+    /* Product info */
+    .product-name {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+    .product-category {
+      font-size: 14px;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+    .product-desc { font-size: 14px; line-height: 1.7; color: var(--text-dim); }
+
+    /* Score bar */
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .score-item { display: flex; flex-direction: column; gap: 6px; }
+    .score-label { font-size: 12px; color: var(--text-dim); display: flex; justify-content: space-between; }
+    .score-bar {
+      height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden;
+    }
+    .score-fill {
+      height: 100%; border-radius: 3px;
+      transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    }
+    .score-fill.high { background: var(--green); }
+    .score-fill.mid { background: var(--yellow); }
+    .score-fill.low { background: var(--red); }
+
+    /* Tags */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tag-strength { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+    .tag-weakness { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+    .tag-feature { background: rgba(108,99,255,0.15); color: var(--accent); border: 1px solid rgba(108,99,255,0.3); }
+    .tag-audience { background: rgba(245,158,11,0.15); color: var(--yellow); border: 1px solid rgba(245,158,11,0.3); }
+
+    /* Copy cards */
+    .copy-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .copy-card .copy-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent2);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .copy-card .copy-text {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .copy-card .copy-btn {
+      position: absolute; top: 12px; right: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-dim);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .copy-card .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* Comparison table */
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .comp-table th {
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .comp-table th:first-child { border-radius: 8px 0 0 8px; }
+    .comp-table th:last-child { border-radius: 0 8px 8px 0; }
+    .comp-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+    .comp-table tr:last-child td { border-bottom: none; }
+    .comp-table tr:hover td { background: rgba(108,99,255,0.03); }
+
+    .badge-win { color: var(--green); font-weight: 600; }
+    .badge-neutral { color: var(--text-dim); }
+    .badge-watch { color: var(--yellow); font-weight: 600; }
+
+    /* Improvement items */
+    .improve-item {
+      display: flex; gap: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .improve-item:hover { border-color: var(--accent); }
+    .improve-priority {
+      flex-shrink: 0;
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700;
+    }
+    .priority-high { background: rgba(239,68,68,0.15); color: var(--red); }
+    .priority-mid { background: rgba(245,158,11,0.15); color: var(--yellow); }
+    .priority-low { background: rgba(16,185,129,0.15); color: var(--green); }
+    .improve-body h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .improve-body p { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+    .improve-body .impact {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Price analysis */
+    .price-range {
+      display: flex; align-items: center; gap: 16px;
+      padding: 20px;
+      background: var(--surface2);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .price-main { font-size: 32px; font-weight: 700; letter-spacing: -1px; }
+    .price-range-label { font-size: 13px; color: var(--text-dim); }
+    .price-confidence {
+      margin-left: auto;
+      text-align: right;
+    }
+    .price-confidence .conf-val { font-size: 20px; font-weight: 700; color: var(--accent); }
+    .price-confidence .conf-label { font-size: 12px; color: var(--text-dim); }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--green);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 9999;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      .left-panel { max-height: 50vh; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🔍</div>
+    <div class="brand">
+      <h1>AI Product Analyzer</h1>
+      <p>LightOn Plus Lab — GPT-4o Vision 제품 분석</p>
+    </div>
+    <div class="api-section">
+      <input type="password" id="apiKey" placeholder="OpenAI API Key (sk-...)" />
+      <div class="badge" id="apiStatus">준비</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left: Input Panel -->
+    <div class="left-panel">
+      <!-- Drop Zone -->
+      <div class="dropzone" id="dropzone">
+        <img id="previewImg" src="" alt="" style="display:none" />
+        <div class="dropzone-label" id="dropLabel">
+          <div class="icon">📸</div>
+          <p>이미지를 <span>드래그&드롭</span>하거나<br/>클릭해서 업로드</p>
+        </div>
+        <div class="image-overlay" id="imageOverlay" style="display:none">
+          <button class="img-btn" onclick="openCamera()">📷 카메라</button>
+          <button class="img-btn" onclick="clearImage()">✕ 삭제</button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <!-- Camera section -->
+      <div class="camera-section" id="cameraSection">
+        <video id="video" autoplay playsinline></video>
+        <div class="camera-controls">
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="capturePhoto()">📸 캡처</button>
+          <button class="btn btn-outline btn-sm" onclick="closeCamera()">취소</button>
+        </div>
+      </div>
+
+      <!-- Mode selection -->
+      <div class="settings-section">
+        <h3>분석 모드</h3>
+        <div class="mode-grid">
+          <div class="mode-card selected" data-mode="full" onclick="selectMode(this)">
+            <div class="mode-icon">⚡</div>
+            <div class="mode-name">풀 분석</div>
+            <div class="mode-desc">종합 분석 전체</div>
+          </div>
+          <div class="mode-card" data-mode="marketing" onclick="selectMode(this)">
+            <div class="mode-icon">📣</div>
+            <div class="mode-name">마케팅 카피</div>
+            <div class="mode-desc">광고 문구 생성</div>
+          </div>
+          <div class="mode-card" data-mode="competitor" onclick="selectMode(this)">
+            <div class="mode-icon">⚔️</div>
+            <div class="mode-name">경쟁사 비교</div>
+            <div class="mode-desc">시장 포지셔닝</div>
+          </div>
+          <div class="mode-card" data-mode="improve" onclick="selectMode(this)">
+            <div class="mode-icon">🚀</div>
+            <div class="mode-name">개선 제안</div>
+            <div class="mode-desc">UX/기능 개선</div>
+          </div>
+        </div>
+
+        <div class="lang-row">
+          <label>출력 언어</label>
+          <select id="outputLang">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="zh">中文</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Analyze button -->
+      <div class="analyze-section">
+        <div class="analyze-btn-wrap">
+          <button class="btn btn-primary analyze-btn" id="analyzeBtn" onclick="analyze()" disabled>
+            🔍 분석 시작
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="loadSample()" style="text-align:center">
+            📦 샘플 이미지로 체험
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Result Panel -->
+    <div class="right-panel" id="rightPanel">
+      <!-- Empty state -->
+      <div class="empty-state" id="emptyState">
+        <div class="big-icon">🔍</div>
+        <h2>제품 이미지를 업로드하세요</h2>
+        <p>GPT-4o Vision이 제품을 분석하여 마케팅 카피, 경쟁사 비교, 개선점을 자동 생성합니다.</p>
+        <div style="margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+          <div class="tag tag-feature">📊 시장 분석</div>
+          <div class="tag tag-strength">📣 마케팅 카피</div>
+          <div class="tag tag-audience">💡 개선 제안</div>
+          <div class="tag tag-weakness">⚔️ 경쟁사 비교</div>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div class="loading-state" id="loadingState">
+        <div class="spinner-ring"></div>
+        <div class="loading-steps">
+          <div class="loading-step" id="step1"><div class="step-dot"></div> 이미지 인코딩 중...</div>
+          <div class="loading-step" id="step2"><div class="step-dot"></div> GPT-4o Vision 분석 중...</div>
+          <div class="loading-step" id="step3"><div class="step-dot"></div> 마케팅 카피 생성 중...</div>
+          <div class="loading-step" id="step4"><div class="step-dot"></div> 경쟁사 데이터 매핑 중...</div>
+          <div class="loading-step" id="step5"><div class="step-dot"></div> 결과 렌더링 중...</div>
+        </div>
+      </div>
+
+      <!-- Result panel -->
+      <div class="result-panel" id="resultPanel">
+        <div class="result-header">
+          <div>
+            <h2 id="resultTitle">분석 완료</h2>
+            <div class="result-meta" id="resultMeta"></div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-sm" onclick="exportResult()">📥 내보내기</button>
+            <button class="btn btn-outline btn-sm" onclick="resetAll()">↩ 새 분석</button>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('overview')">📊 개요</div>
+          <div class="tab" onclick="switchTab('marketing')">📣 마케팅</div>
+          <div class="tab" onclick="switchTab('competitor')">⚔️ 경쟁 분석</div>
+          <div class="tab" onclick="switchTab('improve')">🚀 개선 제안</div>
+          <div class="tab" onclick="switchTab('pricing')">💰 가격 분석</div>
+        </div>
+
+        <!-- Overview tab -->
+        <div class="tab-content active" id="tab-overview">
+          <div class="card">
+            <h3><span class="icon">📦</span> 제품 정보</h3>
+            <div class="product-name" id="pName">—</div>
+            <div class="product-category" id="pCategory">—</div>
+            <div class="product-desc" id="pDesc">—</div>
+          </div>
+
+          <div class="card">
+            <h3><span class="icon">⭐</span> 점수 평가</h3>
+            <div class="score-grid" id="scoreGrid"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="icon">✅</span> 핵심 강점</h3>
+            <div class="tag-list" id="strengthTags"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="icon">⚠️</span> 약점 / 리스크</h3>
+            <div class="tag-list" id="weaknessTags"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="icon">🎯</span> 타겟 고객</h3>
+            <div class="tag-list" id="audienceTags"></div>
+          </div>
+        </div>
+
+        <!-- Marketing tab -->
+        <div class="tab-content" id="tab-marketing">
+          <div id="copyCards"></div>
+        </div>
+
+        <!-- Competitor tab -->
+        <div class="tab-content" id="tab-competitor">
+          <div class="card">
+            <h3><span class="icon">🗺️</span> 시장 포지셔닝</h3>
+            <div id="positioning" style="font-size:14px;line-height:1.7;color:var(--text-dim)"></div>
+          </div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <table class="comp-table" id="compTable">
+              <thead>
+                <tr>
+                  <th>항목</th>
+                  <th>이 제품</th>
+                  <th>주요 경쟁사</th>
+                  <th>우위</th>
+                </tr>
+              </thead>
+              <tbody id="compTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Improve tab -->
+        <div class="tab-content" id="tab-improve">
+          <div id="improveList"></div>
+        </div>
+
+        <!-- Pricing tab -->
+        <div class="tab-content" id="tab-pricing">
+          <div class="card">
+            <h3><span class="icon">💰</span> 예상 가격 범위</h3>
+            <div class="price-range" id="priceRange">
+              <div>
+                <div class="price-main" id="priceMain">—</div>
+                <div class="price-range-label" id="priceLabel">추정 시장가</div>
+              </div>
+              <div class="price-confidence">
+                <div class="conf-val" id="priceConf">—</div>
+                <div class="conf-label">분석 신뢰도</div>
+              </div>
+            </div>
+            <div id="priceReason" style="font-size:14px;line-height:1.7;color:var(--text-dim)"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="icon">📈</span> 가격 전략 제안</h3>
+            <div id="priceStrategy" style="font-size:14px;line-height:1.7;color:var(--text-dim)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast">✅ 복사됨!</div>
+
+  <script>
+    let currentImage = null;
+    let currentMode = 'full';
+    let analysisResult = null;
+    let videoStream = null;
+
+    // ─── Init ───
+    const apiKeyEl = document.getElementById('apiKey');
+    const analyzeBtnEl = document.getElementById('analyzeBtn');
+
+    const savedKey = localStorage.getItem('opa_key');
+    if (savedKey) {
+      apiKeyEl.value = savedKey;
+      updateApiStatus();
+    }
+    apiKeyEl.addEventListener('input', () => {
+      localStorage.setItem('opa_key', apiKeyEl.value);
+      updateApiStatus();
+    });
+
+    function updateApiStatus() {
+      const key = apiKeyEl.value.trim();
+      const badge = document.getElementById('apiStatus');
+      if (key.startsWith('sk-') && key.length > 20) {
+        badge.textContent = '연결됨';
+        badge.style.background = 'rgba(16,185,129,0.15)';
+        badge.style.color = 'var(--green)';
+      } else {
+        badge.textContent = '미설정';
+        badge.style.background = 'rgba(239,68,68,0.15)';
+        badge.style.color = 'var(--red)';
+      }
+      checkAnalyzeReady();
+    }
+
+    function checkAnalyzeReady() {
+      const hasKey = apiKeyEl.value.trim().startsWith('sk-');
+      const hasImage = currentImage !== null;
+      analyzeBtnEl.disabled = !(hasKey && hasImage);
+    }
+
+    // ─── Drag & Drop ───
+    const dropzone = document.getElementById('dropzone');
+    dropzone.addEventListener('click', () => document.getElementById('fileInput').click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+    document.getElementById('fileInput').addEventListener('change', e => {
+      if (e.target.files[0]) loadFile(e.target.files[0]);
+    });
+
+    function loadFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => setImage(e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    function setImage(dataUrl) {
+      currentImage = dataUrl;
+      const img = document.getElementById('previewImg');
+      img.src = dataUrl;
+      img.style.display = 'block';
+      document.getElementById('dropLabel').style.display = 'none';
+      document.getElementById('imageOverlay').style.display = 'flex';
+      checkAnalyzeReady();
+    }
+
+    function clearImage() {
+      currentImage = null;
+      document.getElementById('previewImg').style.display = 'none';
+      document.getElementById('dropLabel').style.display = 'flex';
+      document.getElementById('imageOverlay').style.display = 'none';
+      document.getElementById('fileInput').value = '';
+      checkAnalyzeReady();
+    }
+
+    // ─── Camera ───
+    function openCamera() {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(stream => {
+          videoStream = stream;
+          document.getElementById('video').srcObject = stream;
+          document.getElementById('cameraSection').classList.add('active');
+        })
+        .catch(() => alert('카메라 권한이 필요합니다.'));
+    }
+
+    function closeCamera() {
+      if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+      document.getElementById('cameraSection').classList.remove('active');
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('video');
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      setImage(canvas.toDataURL('image/jpeg', 0.92));
+      closeCamera();
+    }
+
+    // ─── Mode selection ───
+    function selectMode(el) {
+      document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+      currentMode = el.dataset.mode;
+    }
+
+    // ─── Sample image ───
+    function loadSample() {
+      // Generate a gradient canvas as sample
+      const canvas = document.createElement('canvas');
+      canvas.width = 400; canvas.height = 400;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0,0,400,400);
+      grad.addColorStop(0, '#6c63ff');
+      grad.addColorStop(1, '#a855f7');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 400, 400);
+
+      // Draw a simple product shape
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.roundRect(80, 60, 240, 320, 20);
+      ctx.fill();
+
+      ctx.fillStyle = '#6c63ff';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SmartLens X1', 200, 160);
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = '#888';
+      ctx.fillText('AI 카메라 모듈', 200, 190);
+      ctx.fillText('4K · AI Enhanced', 200, 215);
+
+      ctx.fillStyle = '#6c63ff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('₩ 89,000', 200, 290);
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = '#aaa';
+      ctx.fillText('LightOn Plus Lab', 200, 330);
+
+      setImage(canvas.toDataURL('image/png'));
+      apiKeyEl.placeholder = 'API 키 없이는 샘플 결과를 확인하려면 키 입력 필요';
+
+      // Show sample without API (demo mode)
+      if (!apiKeyEl.value.trim().startsWith('sk-')) {
+        showSampleResult();
+      }
+    }
+
+    function showSampleResult() {
+      const sampleData = {
+        name: "SmartLens X1",
+        category: "AI 카메라 모듈 / 광학 기기",
+        description: "LightOn Plus Lab의 AI 카메라 모듈로, 4K 해상도와 AI 기반 영상 개선 기능을 탑재한 소형 카메라 장치입니다. 렌즈 설계 전문 기업의 기술력이 집약된 제품으로, 산업용과 소비자용 모두를 타겟으로 합니다.",
+        scores: [
+          { label: "설계 품질", value: 88 },
+          { label: "혁신성", value: 82 },
+          { label: "시장성", value: 75 },
+          { label: "가격 경쟁력", value: 70 },
+          { label: "UX/디자인", value: 78 },
+          { label: "기술 차별성", value: 85 }
+        ],
+        strengths: ["AI 영상 처리", "소형 폼팩터", "4K 해상도", "전문 렌즈 설계", "저전력"],
+        weaknesses: ["브랜드 인지도", "유통 채널 한계", "가격 접근성"],
+        audience: ["스타트업 개발자", "산업 자동화 팀", "스마트팩토리", "AIoT 기업", "영상 분석 연구자"],
+        marketing: [
+          { label: "헤드라인 카피", text: "렌즈의 눈에 AI의 뇌를 더하다 — SmartLens X1" },
+          { label: "소셜 미디어", text: "🔍 4K + AI = 차원이 다른 시야\n산업 현장부터 R&D 랩까지\nSmartLens X1이 모든 것을 포착합니다. #AICamera #LightOnLab" },
+          { label: "B2B 피치", text: "스마트 팩토리와 품질 검사 자동화에 최적화된 AI 카메라 모듈입니다. 기존 시스템 대비 30% 향상된 정밀도와 플러그&플레이 통합으로 도입 비용을 획기적으로 절감합니다." },
+          { label: "기술 문서 헤더", text: "SmartLens X1: 4K AI-Enhanced Vision Module\nCompact · Accurate · Intelligent\nBuilt on 15+ years of precision optics engineering" }
+        ],
+        positioning: "중고가 산업용 AI 카메라 시장에서 '렌즈 전문성 + AI 소프트웨어'의 복합 가치를 제공하는 틈새 포지션. 대기업 제품(Sony, FLIR) 대비 가격 경쟁력, 스타트업 대비 기술 신뢰성으로 차별화.",
+        competitors: [
+          { aspect: "AI 처리 성능", ours: "온디바이스 NPU", theirs: "클라우드 의존", win: "유리" },
+          { aspect: "렌즈 품질", ours: "전문 광학 설계", theirs: "범용 렌즈", win: "유리" },
+          { aspect: "가격", ours: "₩89,000", theirs: "₩120,000~", win: "유리" },
+          { aspect: "브랜드", ours: "신생 브랜드", theirs: "글로벌 인지도", win: "주의" },
+          { aspect: "생태계/SDK", ours: "개발 중", theirs: "성숙한 생태계", win: "주의" },
+          { aspect: "납기/AS", ours: "빠른 국내 대응", theirs: "해외 의존", win: "유리" }
+        ],
+        improvements: [
+          { priority: "high", title: "SDK 및 개발자 문서 강화", desc: "Python/C++ SDK와 샘플 코드 제공으로 개발자 온보딩 시간을 대폭 단축. GitHub 오픈소스 레포 운영.", impact: "📈 도입 결정 속도 40% 향상 예상" },
+          { priority: "high", title: "레퍼런스 고객 확보 전략", desc: "파일럿 프로그램으로 3-5개 기업에 무료/할인 제공 후 사례 연구 발행. B2B 영업 신뢰도 확보.", impact: "🤝 영업 전환율 2x 향상" },
+          { priority: "mid", title: "모듈화 설계 옵션", desc: "렌즈 교체형, 방수 케이스, PoE 지원 등 산업 환경별 옵션 제공. 단가 낮추고 커스터마이징 수요 흡수.", impact: "💰 평균 거래 단가 30% 상승" },
+          { priority: "mid", title: "클라우드 대시보드 연동", desc: "촬영 데이터 클라우드 전송 + 웹 분석 대시보드 SaaS화. 하드웨어 → 반복 수익 모델 전환.", impact: "🔄 LTV 5x 증가" },
+          { priority: "low", title: "패키지 디자인 리뉴얼", desc: "프리미엄 박스 패키지로 언박싱 경험 개선. 소비자 채널 진출 시 필수.", impact: "🎁 리테일 판매 가능성 확보" }
+        ],
+        price: { main: "₩89,000 ~ ₩129,000", confidence: "82%", reason: "소형 AI 카메라 모듈 시장에서 동급 사양 제품군의 일반적 가격대입니다. 렌즈 전문 제조사 프리미엄을 감안했습니다.", strategy: "초기: 개발자/B2B 특가(₩89,000)로 채널 구축 → 레퍼런스 확보 후 ₩109,000으로 인상 → 프리미엄 번들(SDK+지원)은 ₩200,000+ 포지셔닝 가능. 볼륨 할인(50개+, 100개+) 정책으로 대형 고객 락인." }
+      };
+      renderResult(sampleData, "샘플 데모");
+    }
+
+    // ─── Analyze ───
+    async function analyze() {
+      if (!currentImage) return alert('이미지를 먼저 업로드하세요.');
+      const apiKey = apiKeyEl.value.trim();
+      if (!apiKey.startsWith('sk-')) return alert('유효한 OpenAI API 키를 입력하세요.');
+
+      const lang = document.getElementById('outputLang').value;
+      const langName = { ko: '한국어', en: 'English', ja: '日本語', zh: '中文' }[lang];
+
+      showLoading();
+
+      try {
+        await setStep(1);
+        const base64 = currentImage.split(',')[1];
+
+        await setStep(2);
+        const prompt = buildPrompt(langName);
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o',
+            max_tokens: 3000,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'image_url', image_url: { url: currentImage, detail: 'high' } },
+                { type: 'text', text: prompt }
+              ]
+            }],
+            response_format: { type: 'json_object' }
+          })
+        });
+
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.error?.message || response.statusText);
+        }
+
+        const data = await response.json();
+        await setStep(3);
+        const result = JSON.parse(data.choices[0].message.content);
+
+        await setStep(4);
+        await sleep(400);
+
+        await setStep(5);
+        await sleep(300);
+
+        const tokens = data.usage?.total_tokens || 0;
+        renderResult(result, `GPT-4o · ${tokens} tokens`);
+      } catch (e) {
+        showEmpty();
+        alert('분석 오류: ' + e.message);
+      }
+    }
+
+    function buildPrompt(langName) {
+      const modeInstructions = {
+        full: '모든 섹션을 최대한 상세히 작성',
+        marketing: '마케팅 카피 섹션에 집중, 4가지 이상의 다양한 카피 생성',
+        competitor: '경쟁사 비교와 시장 포지셔닝에 집중, 6개 이상의 비교 항목',
+        improve: '개선 제안 섹션에 집중, 최소 6개의 구체적 개선안'
+      }[currentMode];
+
+      return `You are an expert product analyst and marketing strategist. Analyze this product image and return a JSON object.
+Language for all text fields: ${langName}
+Mode focus: ${modeInstructions}
+
+Return this exact JSON structure:
+{
+  "name": "제품명 (이미지에서 추론)",
+  "category": "제품 카테고리 / 산업군",
+  "description": "제품 설명 2-3문장",
+  "scores": [
+    {"label": "설계 품질", "value": 0-100},
+    {"label": "혁신성", "value": 0-100},
+    {"label": "시장성", "value": 0-100},
+    {"label": "가격 경쟁력", "value": 0-100},
+    {"label": "UX/디자인", "value": 0-100},
+    {"label": "기술 차별성", "value": 0-100}
+  ],
+  "strengths": ["강점1", "강점2", "강점3", "강점4", "강점5"],
+  "weaknesses": ["약점1", "약점2", "약점3"],
+  "audience": ["타겟1", "타겟2", "타겟3", "타겟4"],
+  "marketing": [
+    {"label": "헤드라인 카피", "text": "짧고 강렬한 슬로건"},
+    {"label": "소셜 미디어", "text": "SNS용 캐주얼 카피 (이모지 포함)"},
+    {"label": "B2B 피치", "text": "비즈니스 제안 카피"},
+    {"label": "기술 문서 헤더", "text": "기술/전문가 대상 카피"},
+    {"label": "이메일 제목", "text": "클릭률 높은 이메일 제목 3가지 옵션"}
+  ],
+  "positioning": "시장 포지셔닝 분석 2-3문장",
+  "competitors": [
+    {"aspect": "비교항목", "ours": "우리 제품", "theirs": "경쟁사", "win": "유리|중립|주의"},
+    {"aspect": "...", "ours": "...", "theirs": "...", "win": "..."}
+  ],
+  "improvements": [
+    {"priority": "high|mid|low", "title": "개선 항목", "desc": "구체적 설명", "impact": "예상 효과"},
+    ...최소 5개
+  ],
+  "price": {
+    "main": "예: ₩50,000 ~ ₩80,000",
+    "confidence": "예: 78%",
+    "reason": "가격 추정 근거",
+    "strategy": "가격 전략 제안 2-3문장"
+  }
+}`;
+    }
+
+    // ─── UI helpers ───
+    function showLoading() {
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('loadingState').classList.add('active');
+      document.getElementById('resultPanel').classList.remove('active');
+      document.querySelectorAll('.loading-step').forEach(s => {
+        s.classList.remove('done', 'active');
+      });
+      analyzeBtnEl.disabled = true;
+    }
+
+    function showEmpty() {
+      document.getElementById('emptyState').style.display = 'flex';
+      document.getElementById('loadingState').classList.remove('active');
+      document.getElementById('resultPanel').classList.remove('active');
+      analyzeBtnEl.disabled = false;
+      checkAnalyzeReady();
+    }
+
+    let stepDelay = 600;
+    async function setStep(n) {
+      for (let i = 1; i < n; i++) {
+        const el = document.getElementById('step' + i);
+        el.classList.add('done'); el.classList.remove('active');
+      }
+      const el = document.getElementById('step' + n);
+      if (el) { el.classList.add('active'); el.classList.remove('done'); }
+      await sleep(n < 4 ? stepDelay : 300);
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function renderResult(data, meta) {
+      analysisResult = data;
+
+      document.getElementById('loadingState').classList.remove('active');
+      document.getElementById('resultPanel').classList.add('active');
+      document.getElementById('emptyState').style.display = 'none';
+
+      document.getElementById('resultTitle').textContent = data.name || '분석 완료';
+      document.getElementById('resultMeta').textContent = meta;
+
+      // Overview
+      document.getElementById('pName').textContent = data.name || '—';
+      document.getElementById('pCategory').textContent = data.category || '—';
+      document.getElementById('pDesc').textContent = data.description || '—';
+
+      // Scores
+      const scoreGrid = document.getElementById('scoreGrid');
+      scoreGrid.innerHTML = '';
+      (data.scores || []).forEach(s => {
+        const cls = s.value >= 80 ? 'high' : s.value >= 60 ? 'mid' : 'low';
+        scoreGrid.innerHTML += `
+          <div class="score-item">
+            <div class="score-label"><span>${s.label}</span><span>${s.value}</span></div>
+            <div class="score-bar"><div class="score-fill ${cls}" style="width:${s.value}%"></div></div>
+          </div>`;
+      });
+
+      // Tags
+      const mkTags = (ids, items, cls) => {
+        const el = document.getElementById(ids);
+        el.innerHTML = (items || []).map(t => `<span class="tag ${cls}">${t}</span>`).join('');
+      };
+      mkTags('strengthTags', data.strengths, 'tag-strength');
+      mkTags('weaknessTags', data.weaknesses, 'tag-weakness');
+      mkTags('audienceTags', data.audience, 'tag-audience');
+
+      // Marketing
+      const copyCards = document.getElementById('copyCards');
+      copyCards.innerHTML = '';
+      (data.marketing || []).forEach((m, i) => {
+        copyCards.innerHTML += `
+          <div class="copy-card">
+            <div class="copy-label">${m.label}</div>
+            <div class="copy-text" id="copy-text-${i}">${m.text.replace(/\n/g,'<br/>')}</div>
+            <button class="copy-btn" onclick="copyText('copy-text-${i}')">복사</button>
+          </div>`;
+      });
+
+      // Competitor
+      document.getElementById('positioning').textContent = data.positioning || '—';
+      const tbody = document.getElementById('compTableBody');
+      tbody.innerHTML = '';
+      (data.competitors || []).forEach(c => {
+        const winClass = c.win === '유리' || c.win === 'win' || c.win === '優位' ? 'badge-win' :
+                         c.win === '주의' || c.win === 'watch' ? 'badge-watch' : 'badge-neutral';
+        const winText = c.win === '유리' || c.win === 'win' ? '✅ 우위' :
+                        c.win === '주의' || c.win === 'watch' ? '⚠️ 주의' : '➖ 대등';
+        tbody.innerHTML += `<tr>
+          <td><strong>${c.aspect}</strong></td>
+          <td>${c.ours}</td>
+          <td>${c.theirs}</td>
+          <td class="${winClass}">${winText}</td>
+        </tr>`;
+      });
+
+      // Improvements
+      const improveList = document.getElementById('improveList');
+      improveList.innerHTML = '';
+      (data.improvements || []).forEach(im => {
+        const pc = im.priority === 'high' ? 'priority-high' : im.priority === 'mid' ? 'priority-mid' : 'priority-low';
+        const pt = im.priority === 'high' ? 'H' : im.priority === 'mid' ? 'M' : 'L';
+        improveList.innerHTML += `
+          <div class="improve-item">
+            <div class="improve-priority ${pc}">${pt}</div>
+            <div class="improve-body">
+              <h4>${im.title}</h4>
+              <p>${im.desc}</p>
+              <div class="impact">${im.impact}</div>
+            </div>
+          </div>`;
+      });
+
+      // Pricing
+      if (data.price) {
+        document.getElementById('priceMain').textContent = data.price.main || '—';
+        document.getElementById('priceConf').textContent = data.price.confidence || '—';
+        document.getElementById('priceReason').textContent = data.price.reason || '';
+        document.getElementById('priceStrategy').textContent = data.price.strategy || '';
+      }
+
+      analyzeBtnEl.disabled = false;
+      checkAnalyzeReady();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      const tabs = document.querySelectorAll('.tab');
+      const tabMap = ['overview','marketing','competitor','improve','pricing'];
+      tabs[tabMap.indexOf(name)]?.classList.add('active');
+      document.getElementById('tab-' + name)?.classList.add('active');
+    }
+
+    function copyText(id) {
+      const el = document.getElementById(id);
+      const text = el.innerText;
+      navigator.clipboard.writeText(text).then(() => showToast('✅ 복사됨!'));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    }
+
+    function exportResult() {
+      if (!analysisResult) return;
+      const lines = [
+        `# AI Product Analysis Report`,
+        `Generated: ${new Date().toLocaleString()}`,
+        ``,
+        `## 제품 정보`,
+        `**제품명:** ${analysisResult.name}`,
+        `**카테고리:** ${analysisResult.category}`,
+        `${analysisResult.description}`,
+        ``,
+        `## 마케팅 카피`,
+        ...(analysisResult.marketing || []).map(m => `### ${m.label}\n${m.text}`),
+        ``,
+        `## 시장 포지셔닝`,
+        analysisResult.positioning,
+        ``,
+        `## 개선 제안`,
+        ...(analysisResult.improvements || []).map(i => `**[${i.priority.toUpperCase()}] ${i.title}**\n${i.desc}\n${i.impact}`),
+        ``,
+        `## 가격 분석`,
+        `예상가: ${analysisResult.price?.main}`,
+        analysisResult.price?.strategy
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `product-analysis-${Date.now()}.md`;
+      a.click();
+    }
+
+    function resetAll() {
+      clearImage();
+      showEmpty();
+      analysisResult = null;
+      document.getElementById('resultPanel').classList.remove('active');
+      document.getElementById('emptyState').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
